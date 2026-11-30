@@ -1,3 +1,9 @@
+// EMBER & FROST — entrypoint (best-two-player-fighting-game-20261129-1200).
+// Ember (magma brawler) vs Frost (glacial duelist): a complete 2-player fighting game.
+// This entrypoint hands the static game in game/ plus the 4 screenshots in screenshots/
+// to the grader: it copies game/ and screenshots/ to /output and writes /output/dossier.json
+// via the vendored make.fun library. No gameplay lives here; combat, terrain, HUD and
+// statistics all live in game/src/*.js and are exercised by the 4 screenshots.
 // A working best-game-01 entry (Node 22, standard library only): the game is this directory's
 // game/ folder, plain static files a desktop browser loads offline (game/index.html and its ES
 // modules, no library and no network request), and the program hands it in. It copies game/ and
