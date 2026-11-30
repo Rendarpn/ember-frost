@@ -45,16 +45,18 @@ export function drawStage(ctx, game, t) {
   ctx.fillStyle = '#ff9a2a';
   ctx.beginPath(); ctx.ellipse(260, 70, 220, 26, 0.1, 0, 7); ctx.fill();
   ctx.restore();
-  // Two suns: a burning ember sun left, a pale ice moon right.
+  // Two suns: a burning ember sun left, a pale ice moon right — kept SMALL
+  // and dim (round-3 fix): the old 90px/70px glowing discs dominated the
+  // fighters and read as giant white circles pasted on the sky.
   ctx.save();
-  glow(ctx, '#ff7a1a', 90);
-  const sun = ctx.createRadialGradient(210, 150, 10, 210, 150, 90);
-  sun.addColorStop(0, '#ffe9b0'); sun.addColorStop(0.35, '#ff9a2a'); sun.addColorStop(1, 'rgba(255,90,10,0)');
-  ctx.fillStyle = sun; ctx.beginPath(); ctx.arc(210, 150, 90, 0, 7); ctx.fill();
-  glow(ctx, '#9fe8ff', 70);
-  const moon = ctx.createRadialGradient(1085, 130, 8, 1085, 130, 70);
-  moon.addColorStop(0, '#ffffff'); moon.addColorStop(0.4, '#bfefff'); moon.addColorStop(1, 'rgba(120,200,255,0)');
-  ctx.fillStyle = moon; ctx.beginPath(); ctx.arc(1085, 130, 70, 0, 7); ctx.fill();
+  glow(ctx, '#ff7a1a', 34);
+  const sun = ctx.createRadialGradient(210, 150, 6, 210, 150, 46);
+  sun.addColorStop(0, '#ffd98a'); sun.addColorStop(0.45, '#ff9a2a'); sun.addColorStop(1, 'rgba(255,90,10,0)');
+  ctx.fillStyle = sun; ctx.beginPath(); ctx.arc(210, 150, 46, 0, 7); ctx.fill();
+  glow(ctx, '#9fe8ff', 26);
+  const moon = ctx.createRadialGradient(1085, 130, 5, 1085, 130, 38);
+  moon.addColorStop(0, '#dff4ff'); moon.addColorStop(0.45, '#a8dcf5'); moon.addColorStop(1, 'rgba(120,200,255,0)');
+  ctx.fillStyle = moon; ctx.beginPath(); ctx.arc(1085, 130, 38, 0, 7); ctx.fill();
   ctx.restore();
 
   // Far mountains, two layers — kept luminous so the midground never goes flat.
@@ -70,7 +72,28 @@ export function drawStage(ctx, game, t) {
   cold.addColorStop(0, 'rgba(80,200,255,0.18)'); cold.addColorStop(1, 'rgba(80,200,255,0)');
   ctx.fillStyle = cold; ctx.fillRect(420, 60, 840, 620);
   ctx.restore();
-  // Volcano cone (left-mid) with glowing crater; ice peaks (right).
+  // Round-3 arena depth (subtle only): a faint distant peak + two ruined
+  // pillars in the centre band, and a thin drifting mist band — the middle
+  // of the frame was flat empty purple. All low-alpha and BEHIND the
+  // fighters, so nothing obstructs combat, tiles or HUD.
+  ctx.save();
+  ctx.globalAlpha = 0.5;
+  ctx.fillStyle = '#2e2038';
+  ctx.beginPath(); ctx.moveTo(590, 470); ctx.lineTo(660, 330); ctx.lineTo(730, 470); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,190,120,0.35)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(660, 330); ctx.lineTo(688, 400); ctx.stroke();
+  ctx.globalAlpha = 0.4;
+  ctx.fillStyle = '#241a2e';
+  ctx.fillRect(596, 400, 26, 70);
+  ctx.fillRect(706, 420, 22, 50);
+  ctx.fillStyle = 'rgba(255,170,80,0.5)'; ctx.fillRect(596, 400, 26, 4);
+  ctx.fillStyle = 'rgba(140,220,255,0.5)'; ctx.fillRect(706, 420, 22, 4);
+  ctx.restore();
+  ctx.save();
+  ctx.globalAlpha = 0.07;
+  ctx.fillStyle = '#cbb8d8';
+  ctx.beginPath(); ctx.ellipse(640, 520, 260, 26, 0, 0, 7); ctx.fill();
+  ctx.restore();
   ctx.save();
   ctx.fillStyle = '#3a1c26';
   ctx.beginPath(); ctx.moveTo(330, 470); ctx.lineTo(470, 250); ctx.lineTo(610, 470); ctx.closePath(); ctx.fill();
@@ -468,13 +491,22 @@ function drawEmber(ctx, f, t, p) {
   rr(ctx, -12, -96, 24, 52, 10); ctx.fill();
   ctx.restore();
   // Torso: volcanic plate with glowing magma cracks. Lit warm from the lava
-  // side so the armor reads instead of sinking into black.
+  // side so the armor reads instead of sinking into black (round-3: the
+  // gradient is a full stop lighter than revision 2, plus a warm side-light
+  // wash on the lava-facing edge).
   const torso = ctx.createLinearGradient(-46, -260, 46, -120);
-  torso.addColorStop(0, '#8a4f26'); torso.addColorStop(0.5, '#5a2f14'); torso.addColorStop(1, '#381c0c');
+  torso.addColorStop(0, '#a86a34'); torso.addColorStop(0.5, '#7a4522'); torso.addColorStop(1, '#4a2410');
   ctx.fillStyle = torso;
   ctx.beginPath();
   ctx.moveTo(-46, -128); ctx.lineTo(-52, -238); ctx.quadraticCurveTo(0, -262, 52, -238); ctx.lineTo(46, -128);
   ctx.quadraticCurveTo(0, -112, -46, -128); ctx.closePath(); ctx.fill();
+  // Warm side-light wash on the lava-facing (left) edge of the torso.
+  const sideLight = ctx.createLinearGradient(-52, 0, -18, 0);
+  sideLight.addColorStop(0, 'rgba(255,170,80,0.38)'); sideLight.addColorStop(1, 'rgba(255,170,80,0)');
+  ctx.fillStyle = sideLight;
+  ctx.beginPath();
+  ctx.moveTo(-46, -128); ctx.lineTo(-52, -238); ctx.quadraticCurveTo(-30, -250, -18, -232);
+  ctx.lineTo(-18, -140); ctx.quadraticCurveTo(-30, -122, -46, -128); ctx.closePath(); ctx.fill();
   // Ember rim light on the torso edge.
   ctx.strokeStyle = 'rgba(255,150,50,0.75)'; ctx.lineWidth = 3; ctx.stroke();
   // Neck/gorget (round-2 fix): solid bridge between helm and torso. The
@@ -487,10 +519,11 @@ function drawEmber(ctx, f, t, p) {
   ctx.beginPath(); ctx.moveTo(-47, -162); ctx.quadraticCurveTo(0, -152, 47, -162); ctx.stroke();
   ctx.strokeStyle = 'rgba(255,170,80,0.35)'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(-48, -198); ctx.quadraticCurveTo(0, -188, 48, -198); ctx.stroke();
-  // Chest plate + belt.
-  ctx.fillStyle = '#241208'; rr(ctx, -40, -238, 80, 34, 8); ctx.fill();
+  // Chest plate + belt (round-3: chest plate a stop lighter so the armor
+  // plates separate from the dark base silhouette).
+  ctx.fillStyle = '#3a1e0c'; rr(ctx, -40, -238, 80, 34, 8); ctx.fill();
   ctx.strokeStyle = 'rgba(255,150,50,0.5)'; ctx.lineWidth = 2; ctx.stroke();
-  ctx.fillStyle = '#6a3416'; rr(ctx, -44, -142, 88, 20, 8); ctx.fill();
+  ctx.fillStyle = '#8a4a20'; rr(ctx, -44, -142, 88, 20, 8); ctx.fill();
   // Belt buckle: small magma diamond.
   glow(ctx, '#ff8c1a', 10);
   ctx.fillStyle = '#ffcf4d';
@@ -521,6 +554,15 @@ function drawEmber(ctx, f, t, p) {
   ctx.fillStyle = '#ff7a1a';
   ctx.beginPath(); ctx.moveTo(-52, -262); ctx.lineTo(-40, -244); ctx.lineTo(-62, -244); ctx.closePath(); ctx.fill();
   ctx.beginPath(); ctx.moveTo(52, -262); ctx.lineTo(64, -244); ctx.lineTo(40, -244); ctx.closePath(); ctx.fill();
+  // Shoulder joint caps (round-3): a rounded cap under each pauldron that
+  // the arm emerges FROM, so the shoulder-to-arm transition reads as one
+  // joint instead of a bar meeting a disc.
+  ctx.fillStyle = '#6e3a1a';
+  ctx.beginPath(); ctx.arc(44, -238, 20, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,170,80,0.55)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(44, -238, 20, -1.2, 0.9); ctx.stroke();
+  ctx.fillStyle = '#5a3018';
+  ctx.beginPath(); ctx.arc(-30, -238, 16, 0, 7); ctx.fill();
   // Front arm + giant flaming fist — inside the upper-body transform so it
   // stays bolted to the leaning shoulder. The arm rect extends 26px BELOW
   // its pivot into the torso (real overlap, not a tangent touch), so even
@@ -550,6 +592,14 @@ function drawEmber(ctx, f, t, p) {
   // Wrist band.
   rr(ctx, -13, -armLen + 2, 26, 10, 4); ctx.fill();
   ctx.translate(0, -armLen);
+  // Flame collar at the wrist (round-3): a ring of fire where gauntlet
+  // meets fist, so fist, wrist and forearm read as one continuous limb
+  // even when the fist is at full extension.
+  ctx.fillStyle = 'rgba(255,140,20,0.95)';
+  ctx.beginPath(); ctx.arc(0, 8, 17, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ffcf4d';
+  ctx.beginPath(); ctx.arc(-8, 2, 5, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(8, 2, 5, 0, 7); ctx.fill();
   // Fist: molten core + flame halo (opaque — the fist is body, not glass).
   glow(ctx, '#ff6a00', 30);
   const fist = ctx.createRadialGradient(0, 0, 4, 0, 0, 34);
@@ -631,11 +681,13 @@ function drawEmber(ctx, f, t, p) {
   ctx.save(); ctx.translate(16 + p.legSpread * 0.4, -p.crouch); ctx.rotate(-0.1 - (p.air ? 0.4 : 0));
   rr(ctx, -16, -152, 32, 152, 12); ctx.fill();
   ctx.fillStyle = '#ff8c1a'; ctx.fillRect(-16, -40, 32, 5);
-  // Knee guard + shin plate seam.
+  // Knee guard + shin plate seam + warm edge highlight (round-3).
   ctx.fillStyle = '#7a4522';
   ctx.beginPath(); ctx.arc(0, -74, 15, 0, 7); ctx.fill();
   ctx.strokeStyle = 'rgba(255,170,80,0.5)'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.arc(0, -74, 15, 0, 7); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,170,80,0.55)'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(-14, -140); ctx.lineTo(-14, -40); ctx.stroke();
   ctx.restore();
   // Back leg knee guard.
   ctx.fillStyle = '#6b3a1c';
@@ -727,8 +779,9 @@ function drawFrost(ctx, f, t, p) {
   noGlow(ctx);
   ctx.restore();
   // Back leg — top extended 24px up INTO the torso (round-2 fix: real
-  // overlap at the hip, not a tangent touch at y=-118).
-  ctx.fillStyle = '#274b63';
+  // overlap at the hip, not a tangent touch at y=-118). Round-3: a shade
+  // lighter (#33688a) so the legs stop reading far darker than the torso.
+  ctx.fillStyle = '#33688a';
   ctx.save(); ctx.translate(-14 - p.legSpread * 0.4, -p.crouch); ctx.rotate(0.12 + (p.air ? 0.5 : 0));
   rr(ctx, -13, -142, 26, 142, 10); ctx.fill(); ctx.restore();
   // UPPER BODY, ONE TRANSFORM (round-2 fix): torso, neck, head and both
@@ -762,10 +815,19 @@ function drawFrost(ctx, f, t, p) {
   rr(ctx, -10, -84, 20, 46, 8); ctx.fill();
   ctx.restore();
   // Torso: SOLID crystal armor (round-2 fix) — depth comes from facets,
-  // highlights, shading and rim light, never transparency.
+  // highlights, shading and rim light, never transparency. Round-3: the
+  // top stop is a full shade darker (#9fd8f2, not near-white #bef0ff) and
+  // the lower third carries a cool shadow, so the torso no longer reads
+  // far brighter than the legs.
   const torso = ctx.createLinearGradient(-40, -240, 40, -110);
-  torso.addColorStop(0, '#bef0ff'); torso.addColorStop(0.5, '#5ab4e1'); torso.addColorStop(1, '#1e5a8c');
+  torso.addColorStop(0, '#9fd8f2'); torso.addColorStop(0.5, '#4d9ed1'); torso.addColorStop(1, '#1e5a8c');
   ctx.fillStyle = torso;
+  ctx.beginPath();
+  ctx.moveTo(-40, -118); ctx.lineTo(-44, -216); ctx.quadraticCurveTo(0, -238, 44, -216); ctx.lineTo(40, -118);
+  ctx.quadraticCurveTo(0, -104, -40, -118); ctx.closePath(); ctx.fill();
+  const torsoShade = ctx.createLinearGradient(0, -170, 0, -104);
+  torsoShade.addColorStop(0, 'rgba(10,50,80,0)'); torsoShade.addColorStop(1, 'rgba(10,50,80,0.28)');
+  ctx.fillStyle = torsoShade;
   ctx.beginPath();
   ctx.moveTo(-40, -118); ctx.lineTo(-44, -216); ctx.quadraticCurveTo(0, -238, 44, -216); ctx.lineTo(40, -118);
   ctx.quadraticCurveTo(0, -104, -40, -118); ctx.closePath(); ctx.fill();
@@ -773,8 +835,9 @@ function drawFrost(ctx, f, t, p) {
   // is a circle and the vest top a curve, so they only touch at the centre
   // — this fills the gap at the sides of the neck.
   ctx.fillStyle = '#9fc6de'; rr(ctx, -20, -248, 40, 28, 8); ctx.fill();
-  // Cold rim light on the crystal armor.
-  ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2.5; ctx.stroke();
+  // Cold rim light on the crystal armor (round-3: softer, 0.55 not 0.8,
+  // so the rim no longer blows the torso out to white).
+  ctx.strokeStyle = 'rgba(255,255,255,0.55)'; ctx.lineWidth = 2.5; ctx.stroke();
   // Layered plate seams: waist plate + shoulder-to-hip plate edges.
   ctx.strokeStyle = 'rgba(20,70,110,0.55)'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(-41, -150); ctx.quadraticCurveTo(0, -140, 41, -150); ctx.stroke();
@@ -782,7 +845,7 @@ function drawFrost(ctx, f, t, p) {
   ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(-41, -152); ctx.quadraticCurveTo(0, -142, 41, -152); ctx.stroke();
   // Crystal facets + white rim light.
-  ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2.5;
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 2.5;
   ctx.beginPath(); ctx.moveTo(-44, -216); ctx.lineTo(0, -238); ctx.lineTo(44, -216); ctx.stroke();
   ctx.strokeStyle = 'rgba(190,240,255,0.7)'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(-14, -220); ctx.lineTo(0, -160); ctx.lineTo(14, -220); ctx.stroke();
@@ -803,6 +866,14 @@ function drawFrost(ctx, f, t, p) {
   ctx.beginPath(); ctx.moveTo(-44, -222); ctx.lineTo(-66, -196); ctx.lineTo(-44, -186); ctx.closePath(); ctx.fill();
   ctx.beginPath(); ctx.moveTo(44, -222); ctx.lineTo(66, -196); ctx.lineTo(44, -186); ctx.closePath(); ctx.fill();
   noGlow(ctx);
+  // Shoulder joint cap (round-3): the sword arm emerges from this rounded
+  // cap under the pauldron, so shoulder-to-arm reads as one joint.
+  ctx.fillStyle = '#4a86ad';
+  ctx.beginPath(); ctx.arc(40, -216, 16, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(40, -216, 16, -1.2, 0.9); ctx.stroke();
+  ctx.fillStyle = '#3d7ea6';
+  ctx.beginPath(); ctx.arc(-26, -216, 13, 0, 7); ctx.fill();
   // Sword arm + long ice sword — inside the upper-body transform so it
   // stays bolted to the leaning shoulder. Reconstructed as a real arm
   // (round-2 brief §4): upper arm, elbow joint, forearm, wrist, gauntlet
@@ -875,33 +946,43 @@ function drawFrost(ctx, f, t, p) {
   ctx.fillStyle = '#ffffff';
   ctx.beginPath(); ctx.moveTo(0, -52); ctx.lineTo(3, -44); ctx.lineTo(0, -40); ctx.lineTo(-3, -44); ctx.closePath(); ctx.fill();
   noGlow(ctx);
-  // Brows, nose, mouth — the structure that makes a face.
-  ctx.strokeStyle = '#5a8ab0'; ctx.lineWidth = 2;
+  // Brows, nose, mouth — the structure that makes a face (round-3:
+  // brows darker/thicker for definition against the pale face).
+  ctx.strokeStyle = '#3a6a90'; ctx.lineWidth = 2.5;
   ctx.beginPath(); ctx.moveTo(3, -26); ctx.quadraticCurveTo(10, -29, 17, -26); ctx.stroke();
   ctx.beginPath(); ctx.moveTo(-17, -26); ctx.quadraticCurveTo(-10, -29, -3, -26); ctx.stroke();
   ctx.strokeStyle = 'rgba(90,140,180,0.8)'; ctx.lineWidth = 1.5;
   ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(-2, -8); ctx.lineTo(1, -6); ctx.stroke();
   ctx.strokeStyle = '#7aa8c8'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(-5, -1); ctx.quadraticCurveTo(0, 2, 5, -1); ctx.stroke();
-  // Eyes: large, almond, cyan with white glints.
-  glow(ctx, '#4dd8ff', 14);
+  // Eyes: large, almond, cyan with white glints (round-3: ~20% larger,
+  // with a dark eyeliner stroke above each eye, so the cyan reads clearly
+  // at 300px instead of washing into the pale face).
+  ctx.strokeStyle = '#0a3a55'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(3, -23); ctx.quadraticCurveTo(10, -26, 17, -22); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-17, -22); ctx.quadraticCurveTo(-10, -26, -3, -23); ctx.stroke();
+  glow(ctx, '#4dd8ff', 16);
   ctx.fillStyle = '#0aa8e8';
-  ctx.beginPath(); ctx.ellipse(10, -18, 6.5, 4.5, -0.15, 0, 7); ctx.fill();
-  ctx.beginPath(); ctx.ellipse(-10, -18, 6.5, 4.5, 0.15, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(10, -18, 7.5, 5.5, -0.15, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-10, -18, 7.5, 5.5, 0.15, 0, 7); ctx.fill();
   noGlow(ctx);
   ctx.fillStyle = '#06283a';
-  ctx.beginPath(); ctx.arc(11, -18, 2.6, 0, 7); ctx.fill();
-  ctx.beginPath(); ctx.arc(-9, -18, 2.6, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(11, -18, 3.2, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(-9, -18, 3.2, 0, 7); ctx.fill();
   ctx.fillStyle = '#ffffff';
-  ctx.beginPath(); ctx.arc(12, -20, 1.4, 0, 7); ctx.fill();
-  ctx.beginPath(); ctx.arc(-8, -20, 1.4, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(12, -20, 1.8, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(-8, -20, 1.8, 0, 7); ctx.fill();
   ctx.restore();
   ctx.restore(); // end upper-body transform
   // Front leg — top extended 24px up INTO the torso (round-2 fix).
-  ctx.fillStyle = '#2f5f7d';
+  // Round-3: lighter (#41779e) + a cyan edge highlight, closing the
+  // brightness gap with the torso.
+  ctx.fillStyle = '#41779e';
   ctx.save(); ctx.translate(14 + p.legSpread * 0.4, -p.crouch); ctx.rotate(-0.1 - (p.air ? 0.4 : 0));
   rr(ctx, -13, -142, 26, 142, 10); ctx.fill();
   ctx.fillStyle = '#bfefff'; ctx.fillRect(-13, -36, 26, 4);
+  ctx.strokeStyle = 'rgba(190,240,255,0.6)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(12, -130); ctx.lineTo(12, -30); ctx.stroke();
   ctx.restore();
   // Boots.
   ctx.fillStyle = '#17324a';
