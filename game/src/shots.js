@@ -29,36 +29,41 @@ export function stageShot(name, game) {
   if (name === 'cover') {
     // Ember mid Inferno Burst, Frost airborne with sword raised, terrain split.
     g.timeLeft = 52;
-    setFighter(E, { x: 500, move: g.moves.ember.special, state: 'attack', stateFrame: 20, hp: 100, meter: 58 });
-    setFighter(F, { x: 860, y: 490, onGround: false, vy: -2, state: 'jump', stateFrame: 12, hp: 88, meter: 74 });
+    setFighter(E, { x: 480, move: g.moves.ember.special, state: 'attack', stateFrame: 20, hp: 100, meter: 58 });
+    setFighter(F, { x: 880, y: 490, onGround: false, vy: -2, state: 'jump', stateFrame: 12, hp: 88, meter: 74 });
     g.stage.tiles[13] = TILE.LAVA; g.stage.tiles[14] = TILE.LAVA; g.stage.converted = 2;
     g.stage.convertAnim = [{ tile: 13, t: 0.25, from: TILE.ICE, to: TILE.LAVA }, { tile: 14, t: 0.25, from: TILE.ICE, to: TILE.LAVA }];
     g.stage.burst(560, 520, 'fire', 26, 1.6);
     g.stage.burst(830, 430, 'ice', 18, 1.2);
-    g.banner = { text: 'INFERNO BURST', sub: 'EMBER MELTS THE ICE', color: '#ff8c1a', size: 54 };
+    g.banner = { text: 'INFERNO BURST', sub: 'EMBER MELTS THE ICE', color: '#ff8c1a', size: 30 };
     g.damageLog = ['EMBER Inferno Burst 14 DMG +BURN', 'FROST Frost Slash 12 DMG'];
     g.frozen = true;
     return;
   }
 
   if (name === 'fight') {
-    // Both exchanging blows: BURN on Frost, FREEZE on Ember, 3-hit combo 38 dmg.
+    // Both exchanging blows: BURN on Frost, FREEZE on Ember. Combo math is
+    // per-fighter and consistent: Frost landed ONE slash (12), THEN Ember
+    // landed a 3-hit chain — Jab 8 + Breaker 18 + Jab 8 = 34. Frost's own
+    // combo is 0 (reset when Ember hit her, per the combo rule in
+    // fighter.js). Damage log is in chronological order.
     g.timeLeft = 38;
-    setFighter(E, { x: 520, move: g.moves.ember.heavy, state: 'attack', stateFrame: 16, hp: 76, meter: 48, freeze: 1.2 });
-    setFighter(F, { x: 660, state: 'hurt', stateFrame: 4, hp: 62, meter: 81, burn: 2.1 });
-    E.combo = 3; E.comboDamage = 38;
-    E.stats.damageDealt = 38; F.stats.damageDealt = 24;
-    E.stats.maxCombo = 3;
+    setFighter(E, { x: 480, move: g.moves.ember.heavy, state: 'attack', stateFrame: 16, hp: 76, meter: 48, freeze: 1.2 });
+    setFighter(F, { x: 750, state: 'hurt', stateFrame: 4, hp: 62, meter: 81, burn: 2.1 });
+    E.combo = 3; E.comboDamage = 34;
+    F.combo = 0; F.comboDamage = 0;
+    E.stats.damageDealt = 34; F.stats.damageDealt = 12;
+    E.stats.maxCombo = 3; F.stats.maxCombo = 1;
     g.floaters = [
-      { x: 480, y: 300, text: '12', size: 60, color: '#7fe3ff', life: 0.9, max: 0.9 },
-      { x: 720, y: 320, text: '18', size: 64, color: '#ffb347', life: 0.9, max: 0.9 },
+      { x: 500, y: 300, text: '12', size: 56, color: '#7fe3ff', life: 0.9, max: 0.9 },
+      { x: 700, y: 310, text: '18', size: 60, color: '#ffb347', life: 0.9, max: 0.9 },
     ];
-    g.stage.burst(640, 480, 'fire', 22, 1.4);
-    g.stage.burst(600, 500, 'ice', 16, 1.1);
+    g.stage.burst(690, 480, 'fire', 22, 1.4);
+    g.stage.burst(500, 500, 'ice', 16, 1.1);
     g.damageLog = [
+      'FROST Frost Slash 12 DMG +FREEZE',
       'EMBER Flame Jab 8 DMG',
       'EMBER Magma Breaker 18 DMG +BURN',
-      'FROST Frost Slash 12 DMG +FREEZE',
       'EMBER Flame Jab 8 DMG',
     ];
     g.roundHistory = [];
@@ -80,7 +85,7 @@ export function stageShot(name, game) {
     ];
     g.stage.burst(700, 460, 'ice', 34, 1.7);
     g.stage.burst(640, 560, 'frost', 18, 1.0);
-    g.banner = { text: 'ABSOLUTE ZERO', sub: 'LAVA FREEZES TO ICE', color: '#7fe3ff', size: 54 };
+    g.banner = { text: 'ABSOLUTE ZERO', sub: 'LAVA FREEZES TO ICE', color: '#7fe3ff', size: 30 };
     g.damageLog = ['FROST Absolute Zero 12 DMG +FREEZE', 'FROST Glacier Pierce 16 DMG +FREEZE'];
     g.frozen = true;
     return;
@@ -88,7 +93,11 @@ export function stageShot(name, game) {
 
   if (name === 'result') {
     // Match over: Ember wins 2-0, Frost lying KO'd, compact stats panel.
+    // The timer is dead (0) — the result screen must never show a stale
+    // mid-match clock, and the HUD hides the timer/round cluster entirely
+    // in the result phase (see hud.js).
     g.phase = 'result';
+    g.timeLeft = 0;
     g.winner = 'ember';
     g.roundsWon = { ember: 2, frost: 0 };
     g.roundHistory = ['EMBER', 'EMBER'];

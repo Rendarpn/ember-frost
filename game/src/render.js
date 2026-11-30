@@ -17,6 +17,8 @@ function rr(ctx, x, y, w, h, r) {
 
 function glow(ctx, color, blur) { ctx.shadowColor = color; ctx.shadowBlur = blur; }
 function noGlow(ctx) { ctx.shadowBlur = 0; }
+// Deterministic per-tile variation (0..1) so no two tiles look identical.
+function tileHash(i) { const s = Math.sin(i * 12.9898 + 78.233) * 43758.5453; return s - Math.floor(s); }
 
 // ---------------------------------------------------------------- stage ----
 export function drawStage(ctx, game, t) {
@@ -27,6 +29,22 @@ export function drawStage(ctx, game, t) {
   sky.addColorStop(0.5, '#241a33'); sky.addColorStop(0.68, '#0e2f45');
   sky.addColorStop(1, '#0a2438');
   ctx.fillStyle = sky; ctx.fillRect(0, 0, W, GROUND_Y + 4);
+  // Stars + faint aurora wisps so the top corners never read as empty black.
+  ctx.save();
+  for (let i = 0; i < 90; i++) {
+    const sx = (i * 137.5 + 31) % W;
+    const sy = (i * 89.3 + 17) % 240;
+    const sr = 0.6 + ((i * 7) % 3) * 0.5;
+    ctx.globalAlpha = 0.25 + ((i * 13) % 10) / 14;
+    ctx.fillStyle = i % 4 === 0 ? '#ffd9a0' : '#dff4ff';
+    ctx.beginPath(); ctx.arc(sx, sy, sr, 0, 7); ctx.fill();
+  }
+  ctx.globalAlpha = 0.10;
+  ctx.fillStyle = '#7fe3ff';
+  ctx.beginPath(); ctx.ellipse(1020, 90, 260, 34, -0.12, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ff9a2a';
+  ctx.beginPath(); ctx.ellipse(260, 70, 220, 26, 0.1, 0, 7); ctx.fill();
+  ctx.restore();
   // Two suns: a burning ember sun left, a pale ice moon right.
   ctx.save();
   glow(ctx, '#ff7a1a', 90);
@@ -56,13 +74,15 @@ export function drawStage(ctx, game, t) {
   ctx.save();
   ctx.fillStyle = '#3a1c26';
   ctx.beginPath(); ctx.moveTo(330, 470); ctx.lineTo(470, 250); ctx.lineTo(610, 470); ctx.closePath(); ctx.fill();
-  // Snow cap + glowing crater + lava flow down the cone.
+  // Snow cap on the cone slopes FLANKING the crater (never over it — the
+  // crater glow must stay visible) + lava flow down the cone.
   glow(ctx, '#ff5a00', 34);
   ctx.fillStyle = '#ff7a1a';
   ctx.beginPath(); ctx.moveTo(448, 268); ctx.lineTo(492, 268); ctx.lineTo(478, 296); ctx.lineTo(462, 296); ctx.closePath(); ctx.fill();
   noGlow(ctx);
   ctx.fillStyle = '#e8ecf4';
-  ctx.beginPath(); ctx.moveTo(470, 250); ctx.lineTo(492, 268); ctx.lineTo(478, 296); ctx.lineTo(462, 296); ctx.lineTo(448, 268); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(470, 250); ctx.lineTo(452, 266); ctx.lineTo(438, 288); ctx.lineTo(458, 282); ctx.lineTo(464, 266); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(470, 250); ctx.lineTo(488, 266); ctx.lineTo(502, 288); ctx.lineTo(482, 282); ctx.lineTo(476, 266); ctx.closePath(); ctx.fill();
   glow(ctx, '#ff6a00', 16);
   ctx.strokeStyle = '#ff9a2a'; ctx.lineWidth = 5;
   ctx.beginPath(); ctx.moveTo(470, 296); ctx.quadraticCurveTo(478, 360, 462, 430); ctx.stroke();
@@ -94,20 +114,38 @@ export function drawStage(ctx, game, t) {
     g.addColorStop(0, top); g.addColorStop(1, bottom);
     ctx.fillStyle = g;
     ctx.fillRect(x + 1, GROUND_Y, TILE_W - 2, 72);
-    // Cracks / sparkle on the tile face.
+    // Per-tile tonal variation: no two tiles are the same flat colour.
+    const hv = tileHash(i);
+    ctx.fillStyle = hv > 0.5 ? 'rgba(255,255,255,0.07)' : 'rgba(0,0,0,0.10)';
+    ctx.fillRect(x + 1, GROUND_Y, TILE_W - 2, 72);
+    ctx.fillStyle = 'rgba(255,255,255,0.16)';
+    ctx.fillRect(x + 1, GROUND_Y, TILE_W - 2, 3);
+    // Cracks / sparkle on the tile face — three variants, rotated by tile.
     ctx.strokeStyle = edge; ctx.globalAlpha = 0.55; ctx.lineWidth = 1.5;
     ctx.beginPath();
+    const variant = i % 3;
     if (type === TILE.LAVA) {
       const wob = Math.sin(t * 2 + i * 1.7) * 4;
       ctx.moveTo(x + 8, GROUND_Y + 14); ctx.lineTo(x + TILE_W / 2 + wob, GROUND_Y + 34); ctx.lineTo(x + TILE_W - 10, GROUND_Y + 20);
       ctx.moveTo(x + 14, GROUND_Y + 46); ctx.lineTo(x + TILE_W / 2, GROUND_Y + 60);
+      if (variant === 1) { ctx.moveTo(x + TILE_W - 16, GROUND_Y + 44); ctx.lineTo(x + TILE_W / 2 + 8, GROUND_Y + 58); }
+      if (variant === 2) { ctx.moveTo(x + 10, GROUND_Y + 30); ctx.lineTo(x + 24, GROUND_Y + 52); }
     } else if (type === TILE.ICE) {
       ctx.moveTo(x + 10, GROUND_Y + 18); ctx.lineTo(x + TILE_W - 12, GROUND_Y + 30);
       ctx.moveTo(x + 12, GROUND_Y + 44); ctx.lineTo(x + TILE_W - 8, GROUND_Y + 52);
+      if (variant === 1) { ctx.moveTo(x + TILE_W / 2, GROUND_Y + 12); ctx.lineTo(x + TILE_W / 2 + 10, GROUND_Y + 34); }
+      if (variant === 2) { ctx.moveTo(x + 16, GROUND_Y + 56); ctx.lineTo(x + TILE_W - 16, GROUND_Y + 62); }
     } else {
       ctx.moveTo(x + 12, GROUND_Y + 22); ctx.lineTo(x + TILE_W - 14, GROUND_Y + 40);
+      if (variant === 1) { ctx.moveTo(x + 14, GROUND_Y + 48); ctx.lineTo(x + 30, GROUND_Y + 58); }
+      if (variant === 2) { ctx.moveTo(x + TILE_W - 20, GROUND_Y + 16); ctx.lineTo(x + TILE_W - 8, GROUND_Y + 34); }
     }
     ctx.stroke(); ctx.globalAlpha = 1;
+    // Occasional pebble / sparkle glint on the tile.
+    if (hv > 0.72) {
+      ctx.fillStyle = type === TILE.LAVA ? '#ffd23e' : type === TILE.ICE ? '#ffffff' : '#a08a76';
+      ctx.beginPath(); ctx.arc(x + 12 + hv * 28, GROUND_Y + 56, 2.2, 0, 7); ctx.fill();
+    }
     // Conversion flash.
     if (anim) {
       ctx.globalAlpha = Math.max(0, 0.9 - anim.t);
@@ -127,11 +165,46 @@ export function drawStage(ctx, game, t) {
       ctx.fillText('!', x + TILE_W / 2, GROUND_Y + 30);
     }
   }
-  // Floor front edge + ground shadow line.
+  // Floor front edge: a rocky foreground face (not a black void) — ember
+  // glow under the lava side, frost glow under the ice side, scattered
+  // rocks and ice shards anchoring the bottom of the frame.
   const edgeG = ctx.createLinearGradient(0, GROUND_Y + 72, 0, GROUND_Y + 132);
-  edgeG.addColorStop(0, '#1a1210'); edgeG.addColorStop(1, '#05070d');
+  edgeG.addColorStop(0, '#241a14'); edgeG.addColorStop(1, '#0a0d18');
   ctx.fillStyle = edgeG; ctx.fillRect(60, GROUND_Y + 72, 1160, 60);
   ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(60, GROUND_Y + 70, 1160, 4);
+  // Glowing crack line along the floor's front lip: lava left, ice right.
+  const lip = ctx.createLinearGradient(60, 0, 1220, 0);
+  lip.addColorStop(0, 'rgba(255,122,26,0.85)'); lip.addColorStop(0.45, 'rgba(255,122,26,0.25)');
+  lip.addColorStop(0.55, 'rgba(127,227,255,0.25)'); lip.addColorStop(1, 'rgba(127,227,255,0.85)');
+  ctx.fillStyle = lip; ctx.fillRect(60, GROUND_Y + 72, 1160, 3);
+  // Foreground rocks (left, basalt) and ice shards (right) at the frame bottom.
+  ctx.save();
+  const fgRocks = [[95, 798, 46, 26], [170, 800, 30, 18], [252, 800, 52, 22], [1090, 800, 48, 24], [1160, 800, 34, 18]];
+  for (const [rx, ry, rw, rh] of fgRocks) {
+    ctx.fillStyle = '#171019';
+    ctx.beginPath(); ctx.moveTo(rx, ry); ctx.lineTo(rx + rw * 0.2, ry - rh); ctx.lineTo(rx + rw * 0.8, ry - rh * 0.8); ctx.lineTo(rx + rw, ry); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,150,50,0.4)';
+    ctx.beginPath(); ctx.moveTo(rx + rw * 0.2, ry - rh); ctx.lineTo(rx + rw * 0.45, ry - rh * 0.5); ctx.lineTo(rx + rw * 0.2, ry - rh * 0.2); ctx.closePath(); ctx.fill();
+  }
+  const fgShards = [[980, 800, 26, 34], [1040, 800, 18, 24], [1130, 800, 22, 30], [330, 800, 20, 26]];
+  for (const [sx, sy, sw, sh] of fgShards) {
+    ctx.fillStyle = 'rgba(140,220,255,0.85)';
+    ctx.beginPath(); ctx.moveTo(sx, sy); ctx.lineTo(sx + sw / 2, sy - sh); ctx.lineTo(sx + sw, sy); ctx.closePath(); ctx.fill();
+    ctx.fillStyle = 'rgba(255,255,255,0.8)';
+    ctx.beginPath(); ctx.moveTo(sx + sw / 2, sy - sh); ctx.lineTo(sx + sw * 0.65, sy - sh * 0.3); ctx.lineTo(sx + sw / 2, sy - sh * 0.2); ctx.closePath(); ctx.fill();
+  }
+  // Ember glow pool under the lava half, frost glow under the ice half.
+  ctx.globalAlpha = 0.14; ctx.fillStyle = '#ff7a1a';
+  ctx.beginPath(); ctx.ellipse(340, 800, 300, 26, 0, 0, 7); ctx.fill();
+  ctx.fillStyle = '#7fe3ff';
+  ctx.beginPath(); ctx.ellipse(960, 800, 300, 26, 0, 0, 7); ctx.fill();
+  ctx.restore();
+  // Ground haze: a soft atmospheric band just above the floor for depth.
+  ctx.save();
+  const haze = ctx.createLinearGradient(0, GROUND_Y - 90, 0, GROUND_Y);
+  haze.addColorStop(0, 'rgba(120,90,120,0)'); haze.addColorStop(1, 'rgba(120,90,120,0.16)');
+  ctx.fillStyle = haze; ctx.fillRect(0, GROUND_Y - 90, W, 90);
+  ctx.restore();
 
   // Hazard danger zones.
   const hz = stage.hazard;
@@ -197,12 +270,19 @@ export function drawStage(ctx, game, t) {
 function drawRidge(ctx, baseY, color, amp, step, n, seed, t) {
   ctx.fillStyle = color;
   ctx.beginPath(); ctx.moveTo(0, GROUND_Y);
+  const pts = [];
   for (let i = 0; i <= n; i++) {
     const x = (i / n) * W;
     const y = H * baseY - Math.abs(Math.sin(i * 2.3 + seed)) * amp - Math.sin(i * 1.1 + seed) * 30;
+    pts.push([x, y]);
     ctx.lineTo(x, y);
   }
   ctx.lineTo(W, GROUND_Y); ctx.closePath(); ctx.fill();
+  // Snow/ash highlight along the ridge crest so the layers separate.
+  ctx.strokeStyle = 'rgba(255,235,200,0.28)'; ctx.lineWidth = 3;
+  ctx.beginPath(); ctx.moveTo(pts[0][0], pts[0][1]);
+  for (const [x, y] of pts) ctx.lineTo(x, y);
+  ctx.stroke();
 }
 
 function drawIceSpires(ctx, t) {
@@ -306,17 +386,44 @@ export function drawFighter(ctx, f, t) {
     ctx.beginPath(); ctx.ellipse(0, -f.height / 2, f.halfW + 14, f.height / 2 + 8, 0, 0, 7); ctx.fill();
     ctx.globalAlpha = 1;
   }
-  // Status auras: tight rim glow, not a giant oval.
+  // Status effects are INTEGRATED into the body, never a debug oval: small
+  // flames lick off a burning fighter, snowflakes cling to a frozen one.
+  // (HUD status icons + seconds carry the mechanical information.)
   if (f.burn > 0) {
-    ctx.save(); glow(ctx, '#ff6a00', 22);
-    ctx.strokeStyle = 'rgba(255,140,30,0.85)'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.ellipse(0, -f.height / 2, f.halfW + 6, f.height * 0.30, 0, 0, 7); ctx.stroke();
-    ctx.restore();
+    ctx.save();
+    for (let i = 0; i < 6; i++) {
+      const fx = -f.halfW * 0.7 + (i / 5) * f.halfW * 1.4 + Math.sin(t * 7 + i * 2.3) * 5;
+      const fy = -f.height * 0.28 - ((t * 60 + i * 53) % (f.height * 0.55));
+      const fl = 10 + Math.sin(t * 11 + i * 1.7) * 4;
+      glow(ctx, '#ff6a00', 10);
+      ctx.fillStyle = i % 2 ? '#ffb347' : '#ff7a1a';
+      ctx.beginPath();
+      ctx.moveTo(fx - 5, fy); ctx.quadraticCurveTo(fx, fy - fl, fx + 5, fy);
+      ctx.quadraticCurveTo(fx, fy - fl * 0.4, fx - 5, fy);
+      ctx.closePath(); ctx.fill();
+    }
+    ctx.restore(); noGlow(ctx);
   }
   if (f.freeze > 0) {
-    ctx.save(); glow(ctx, '#7fe3ff', 22);
-    ctx.strokeStyle = 'rgba(160,230,255,0.9)'; ctx.lineWidth = 4;
-    ctx.beginPath(); ctx.ellipse(0, -f.height / 2, f.halfW + 6, f.height * 0.30, 0, 0, 7); ctx.stroke();
+    ctx.save();
+    ctx.strokeStyle = 'rgba(220,245,255,0.95)'; ctx.lineWidth = 2;
+    for (let i = 0; i < 6; i++) {
+      const fx = -f.halfW * 0.7 + (i / 5) * f.halfW * 1.4;
+      const fy = -f.height * (0.22 + (i % 3) * 0.22) + Math.sin(t * 2 + i) * 3;
+      const r = 5 + (i % 2) * 2;
+      for (let a = 0; a < 3; a++) {
+        const ang = (a / 3) * Math.PI + i;
+        ctx.beginPath();
+        ctx.moveTo(fx - Math.cos(ang) * r, fy - Math.sin(ang) * r);
+        ctx.lineTo(fx + Math.cos(ang) * r, fy + Math.sin(ang) * r);
+        ctx.stroke();
+      }
+    }
+    // Thin cold rim on the torso's leading edge — a short curved rim light
+    // hugging the torso, never a long stray line.
+    ctx.strokeStyle = 'rgba(160,230,255,0.75)'; ctx.lineWidth = 3;
+    ctx.beginPath(); ctx.moveTo(46, -148);
+    ctx.quadraticCurveTo(52, -195, 48, -238); ctx.stroke();
     ctx.restore();
   }
   ctx.restore();
@@ -335,9 +442,10 @@ function drawEmber(ctx, f, t, p) {
   ctx.rotate(-0.5 + p.armBack * 0.4 - p.armExt * 0.5);
   ctx.fillStyle = '#542a14'; rr(ctx, -14, -96, 28, 96, 12); ctx.fill();
   ctx.restore();
-  // Torso: volcanic plate with glowing magma cracks.
+  // Torso: volcanic plate with glowing magma cracks. Lit warm from the lava
+  // side so the armor reads instead of sinking into black.
   const torso = ctx.createLinearGradient(-46, -260, 46, -120);
-  torso.addColorStop(0, '#6a3a1e'); torso.addColorStop(0.5, '#3f2010'); torso.addColorStop(1, '#2a150a');
+  torso.addColorStop(0, '#8a4f26'); torso.addColorStop(0.5, '#5a2f14'); torso.addColorStop(1, '#381c0c');
   ctx.save(); ctx.translate(0, -p.crouch); ctx.rotate(p.lean);
   ctx.fillStyle = torso;
   ctx.beginPath();
@@ -345,13 +453,31 @@ function drawEmber(ctx, f, t, p) {
   ctx.quadraticCurveTo(0, -112, -46, -128); ctx.closePath(); ctx.fill();
   // Ember rim light on the torso edge.
   ctx.strokeStyle = 'rgba(255,150,50,0.75)'; ctx.lineWidth = 3; ctx.stroke();
+  // Layered plate seams across the torso (overlapping armor plates).
+  ctx.strokeStyle = 'rgba(20,8,2,0.55)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-48, -196); ctx.quadraticCurveTo(0, -186, 48, -196); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-47, -162); ctx.quadraticCurveTo(0, -152, 47, -162); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,170,80,0.35)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(-48, -198); ctx.quadraticCurveTo(0, -188, 48, -198); ctx.stroke();
   // Chest plate + belt.
-  ctx.fillStyle = '#1c0e07'; rr(ctx, -40, -238, 80, 34, 8); ctx.fill();
-  ctx.fillStyle = '#5a2c12'; rr(ctx, -44, -142, 88, 20, 8); ctx.fill();
+  ctx.fillStyle = '#241208'; rr(ctx, -40, -238, 80, 34, 8); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,150,50,0.5)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.fillStyle = '#6a3416'; rr(ctx, -44, -142, 88, 20, 8); ctx.fill();
+  // Belt buckle: small magma diamond.
+  glow(ctx, '#ff8c1a', 10);
+  ctx.fillStyle = '#ffcf4d';
+  ctx.beginPath(); ctx.moveTo(0, -140); ctx.lineTo(8, -132); ctx.lineTo(0, -124); ctx.lineTo(-8, -132); ctx.closePath(); ctx.fill();
+  noGlow(ctx);
+  // Magma cracks: bright, branching, across the whole torso.
   glow(ctx, '#ff8c1a', 16);
   ctx.strokeStyle = '#ffb347'; ctx.lineWidth = 3;
   ctx.beginPath(); ctx.moveTo(-18, -232); ctx.lineTo(-6, -196); ctx.lineTo(-22, -168);
   ctx.moveTo(20, -226); ctx.lineTo(10, -190); ctx.lineTo(26, -160); ctx.stroke();
+  ctx.lineWidth = 2;
+  ctx.beginPath();
+  ctx.moveTo(-6, -196); ctx.lineTo(4, -206); ctx.moveTo(-22, -168); ctx.lineTo(-32, -156);
+  ctx.moveTo(26, -160); ctx.lineTo(36, -148); ctx.moveTo(-34, -210); ctx.lineTo(-26, -196); ctx.lineTo(-38, -182);
+  ctx.stroke();
   noGlow(ctx);
   // Magma core gem on the chest: the focal point of the armor.
   glow(ctx, '#ff7a1a', 20);
@@ -368,21 +494,37 @@ function drawEmber(ctx, f, t, p) {
   ctx.beginPath(); ctx.moveTo(-52, -262); ctx.lineTo(-40, -244); ctx.lineTo(-62, -244); ctx.closePath(); ctx.fill();
   ctx.beginPath(); ctx.moveTo(52, -262); ctx.lineTo(64, -244); ctx.lineTo(40, -244); ctx.closePath(); ctx.fill();
   ctx.restore();
-  // Front leg.
-  ctx.fillStyle = '#472818';
+  // Front leg: brighter greave with a knee guard plate.
+  ctx.fillStyle = '#5a3018';
   ctx.save(); ctx.translate(16 + p.legSpread * 0.4, -p.crouch); ctx.rotate(-0.1 - (p.air ? 0.4 : 0));
   rr(ctx, -16, -128, 32, 128, 12); ctx.fill();
   ctx.fillStyle = '#ff8c1a'; ctx.fillRect(-16, -40, 32, 5);
+  // Knee guard + shin plate seam.
+  ctx.fillStyle = '#7a4522';
+  ctx.beginPath(); ctx.arc(0, -74, 15, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,170,80,0.5)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.arc(0, -74, 15, 0, 7); ctx.stroke();
   ctx.restore();
+  // Back leg knee guard.
+  ctx.fillStyle = '#6b3a1c';
+  ctx.beginPath(); ctx.arc(-16 - p.legSpread * 0.4, -202 - p.crouch, 12, 0, 7); ctx.fill();
   // Boots.
   ctx.fillStyle = '#2e1a0c';
   rr(ctx, -34 - p.legSpread * 0.4, -18 - p.crouch, 44, 18, 7); ctx.fill();
   rr(ctx, 2 + p.legSpread * 0.4, -18 - p.crouch, 44, 18, 7); ctx.fill();
-  // Front arm + giant flaming fist.
+  // Front arm + giant flaming fist. The arm is thick, lit, and wrapped in
+  // a flame gradient so the fist reads as CONNECTED to the hand, not as a
+  // floating fireball: flame licks run from the gauntlet into the fist.
   ctx.save(); ctx.translate(44, -238 - p.crouch); ctx.rotate(p.armExt * 0.9 - 0.2 + p.raise * -1.2);
   const armLen = 96 + p.armExt * 34;
-  ctx.fillStyle = '#542a14'; rr(ctx, -13, -armLen, 26, armLen, 11); ctx.fill();
-  ctx.strokeStyle = 'rgba(255,150,50,0.6)'; ctx.lineWidth = 2; ctx.stroke();
+  const armGrad = ctx.createLinearGradient(0, 0, 0, -armLen);
+  armGrad.addColorStop(0, '#7a4522'); armGrad.addColorStop(0.7, '#8a3a12'); armGrad.addColorStop(1, '#c85a10');
+  ctx.fillStyle = armGrad; rr(ctx, -16, -armLen, 32, armLen, 13); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,150,50,0.7)'; ctx.lineWidth = 2.5; ctx.stroke();
+  // Gauntlet plates on the forearm.
+  ctx.fillStyle = '#3a1e0c';
+  rr(ctx, -16, -armLen + 18, 32, 12, 5); ctx.fill();
+  rr(ctx, -16, -armLen + 44, 32, 12, 5); ctx.fill();
   ctx.translate(0, -armLen);
   // Fist: molten core + flame halo.
   glow(ctx, '#ff6a00', 30);
@@ -403,23 +545,40 @@ function drawEmber(ctx, f, t, p) {
     ctx.closePath(); ctx.fill();
   }
   ctx.restore();
-  // Head: horned helm, glowing eyes.
+  // Head: horned helm, glowing eyes. Lit warm with a visible jaw plate and
+  // cheek ridges so the face reads as a helmeted warrior, not a dark blob.
   ctx.save(); ctx.translate(0, -262 - p.crouch); ctx.rotate(p.lean * 0.6);
-  ctx.fillStyle = '#1c0e07';
+  const helm = ctx.createLinearGradient(-30, -48, 30, 10);
+  helm.addColorStop(0, '#4a2a12'); helm.addColorStop(0.5, '#2e1a0c'); helm.addColorStop(1, '#5a3418');
+  ctx.fillStyle = helm;
   ctx.beginPath(); ctx.arc(0, -18, 30, 0, 7); ctx.fill();
-  // Crest + horns.
+  ctx.strokeStyle = 'rgba(255,150,50,0.65)'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.arc(0, -18, 30, -0.6, 1.4); ctx.stroke();
+  // Jaw plate + cheek ridges.
+  ctx.fillStyle = '#1c0e07';
+  ctx.beginPath(); ctx.moveTo(-20, -8); ctx.lineTo(20, -8); ctx.lineTo(12, 8); ctx.lineTo(-12, 8); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,170,80,0.5)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(-24, -30); ctx.lineTo(-14, -12); ctx.moveTo(24, -30); ctx.lineTo(14, -12); ctx.stroke();
+  // Crest + horns: bone-orange spikes sweeping UP from the helm, so they
+  // read as horns — never as white wings sticking out sideways.
   ctx.fillStyle = '#ff7a1a';
   ctx.beginPath(); ctx.moveTo(-8, -44); ctx.quadraticCurveTo(0, -72, 8, -44); ctx.closePath(); ctx.fill();
-  ctx.fillStyle = '#e8d9b0';
-  ctx.beginPath(); ctx.moveTo(-28, -34); ctx.quadraticCurveTo(-52, -52, -58, -30); ctx.quadraticCurveTo(-40, -30, -28, -22); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(28, -34); ctx.quadraticCurveTo(52, -52, 58, -30); ctx.quadraticCurveTo(40, -30, 28, -22); ctx.closePath(); ctx.fill();
-  // Face slit + glowing eyes.
-  ctx.fillStyle = '#0a0503'; rr(ctx, -22, -30, 44, 22, 6); ctx.fill();
-  glow(ctx, '#ffb347', 14);
+  ctx.fillStyle = '#e8c890';
+  ctx.beginPath(); ctx.moveTo(-26, -36); ctx.quadraticCurveTo(-44, -58, -50, -70); ctx.quadraticCurveTo(-36, -62, -30, -48); ctx.lineTo(-22, -30); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(26, -36); ctx.quadraticCurveTo(44, -58, 50, -70); ctx.quadraticCurveTo(36, -62, 30, -48); ctx.lineTo(22, -30); ctx.closePath(); ctx.fill();
+  ctx.strokeStyle = 'rgba(120,60,10,0.6)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(-26, -36); ctx.quadraticCurveTo(-44, -58, -50, -70); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(26, -36); ctx.quadraticCurveTo(44, -58, 50, -70); ctx.stroke();
+  // Face slit + glowing eyes — wide, angled, unmistakably watching.
+  ctx.fillStyle = '#0a0503'; rr(ctx, -23, -32, 46, 24, 7); ctx.fill();
+  glow(ctx, '#ffb347', 16);
   ctx.fillStyle = '#ffd23e';
-  ctx.beginPath(); ctx.moveTo(2, -22); ctx.lineTo(18, -22); ctx.lineTo(10, -14); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-18, -22); ctx.lineTo(-2, -22); ctx.lineTo(-10, -14); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(2, -26); ctx.lineTo(20, -26); ctx.lineTo(12, -15); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-20, -26); ctx.lineTo(-2, -26); ctx.lineTo(-12, -15); ctx.closePath(); ctx.fill();
   noGlow(ctx);
+  ctx.fillStyle = '#fff3c4';
+  ctx.beginPath(); ctx.arc(15, -23, 2.5, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(-15, -23, 2.5, 0, 7); ctx.fill();
   ctx.restore();
   // Ember particles rising off the body.
   ctx.save();
@@ -431,15 +590,33 @@ function drawEmber(ctx, f, t, p) {
     ctx.beginPath(); ctx.arc(px, py, 2.5 + (i % 3), 0, 7); ctx.fill();
   }
   ctx.restore(); noGlow(ctx);
-  // Special burst ring (Inferno Burst active frames): compact, at the fist.
+  // Special burst ring (Inferno Burst active frames): a compact shockwave
+  // centred ON the flaming fist, so the fireball reads as thrown from the
+  // hand — never a floating ring. Fist position is recomputed from the same
+  // arm pivot/rotation/length the arm itself uses.
   if (f.state === 'attack' && f.move && f.move.key === 'special' && f.attackPhase() !== 'recovery') {
     ctx.save();
     const prog = f.attackProgress();
-    glow(ctx, '#ff6a00', 30);
-    ctx.strokeStyle = 'rgba(255,160,40,0.9)'; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.arc(90, -260, 40 + prog * 55, 0, 7); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,120,20,0.10)';
-    ctx.beginPath(); ctx.arc(90, -260, 33 + prog * 48, 0, 7); ctx.fill();
+    const theta = p.armExt * 0.9 - 0.2 + p.raise * -1.2;
+    const armLen = 96 + p.armExt * 34;
+    const fx = 44 + armLen * Math.sin(theta);
+    const fy = -238 - p.crouch - armLen * Math.cos(theta);
+    glow(ctx, '#ff6a00', 26);
+    ctx.strokeStyle = 'rgba(255,170,50,0.95)'; ctx.lineWidth = 5;
+    ctx.beginPath(); ctx.arc(fx, fy, 26 + prog * 26, 0, 7); ctx.stroke();
+    ctx.fillStyle = 'rgba(255,120,20,0.16)';
+    ctx.beginPath(); ctx.arc(fx, fy, 20 + prog * 20, 0, 7); ctx.fill();
+    // Flame tongues bursting outward from the fist.
+    ctx.fillStyle = 'rgba(255,150,30,0.9)';
+    for (let i = 0; i < 6; i++) {
+      const a = (i / 6) * Math.PI * 2 + prog * 0.8;
+      const r0 = 30 + prog * 26, r1 = 48 + prog * 34;
+      ctx.beginPath();
+      ctx.moveTo(fx + Math.cos(a - 0.1) * r0, fy + Math.sin(a - 0.1) * r0);
+      ctx.lineTo(fx + Math.cos(a) * r1, fy + Math.sin(a) * r1);
+      ctx.lineTo(fx + Math.cos(a + 0.1) * r0, fy + Math.sin(a + 0.1) * r0);
+      ctx.closePath(); ctx.fill();
+    }
     ctx.restore();
   }
   void h;
@@ -449,7 +626,8 @@ function drawEmber(ctx, f, t, p) {
 function drawFrost(ctx, f, t, p) {
   const h = 300;
   const sway = Math.sin(t * 2.2) * 6;
-  // Frozen cloak, waving behind.
+  // Frozen cloak, waving behind — layered panels with folds, a hem, and a
+  // clasp, so it reads as intentional cloth, not a flat triangle.
   ctx.save();
   ctx.translate(-p.crouch * 0.4, -p.crouch);
   const cloak = ctx.createLinearGradient(-70, -260, 0, -40);
@@ -463,6 +641,17 @@ function drawFrost(ctx, f, t, p) {
   ctx.closePath(); ctx.fill();
   ctx.strokeStyle = 'rgba(255,255,255,0.65)'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(-18, -252); ctx.quadraticCurveTo(-78, -190 + sway, -66, -90); ctx.stroke();
+  // Fold lines + hem + second panel edge.
+  ctx.strokeStyle = 'rgba(30,90,140,0.6)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-26, -240); ctx.quadraticCurveTo(-62, -180 + sway, -52, -96); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-34, -228); ctx.quadraticCurveTo(-52, -160 + sway, -40, -60); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2.5;
+  ctx.beginPath(); ctx.moveTo(-66, -90); ctx.quadraticCurveTo(-58, -30 + sway, -30, -8); ctx.stroke();
+  // Clasp at the neck: a small ice diamond.
+  glow(ctx, '#7fe3ff', 12);
+  ctx.fillStyle = '#dff8ff';
+  ctx.beginPath(); ctx.moveTo(-18, -252); ctx.lineTo(-10, -244); ctx.lineTo(-18, -236); ctx.lineTo(-26, -244); ctx.closePath(); ctx.fill();
+  noGlow(ctx);
   ctx.restore();
   // Back leg.
   ctx.fillStyle = '#274b63';
@@ -483,6 +672,12 @@ function drawFrost(ctx, f, t, p) {
   ctx.quadraticCurveTo(0, -104, -40, -118); ctx.closePath(); ctx.fill();
   // Cold rim light on the crystal armor.
   ctx.strokeStyle = 'rgba(255,255,255,0.8)'; ctx.lineWidth = 2.5; ctx.stroke();
+  // Layered plate seams: waist plate + shoulder-to-hip plate edges.
+  ctx.strokeStyle = 'rgba(20,70,110,0.55)'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-41, -150); ctx.quadraticCurveTo(0, -140, 41, -150); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-44, -216); ctx.lineTo(-30, -150); ctx.moveTo(44, -216); ctx.lineTo(30, -150); ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.5)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(-41, -152); ctx.quadraticCurveTo(0, -142, 41, -152); ctx.stroke();
   // Crystal facets + white rim light.
   ctx.strokeStyle = 'rgba(255,255,255,0.85)'; ctx.lineWidth = 2.5;
   ctx.beginPath(); ctx.moveTo(-44, -216); ctx.lineTo(0, -238); ctx.lineTo(44, -216); ctx.stroke();
@@ -532,27 +727,65 @@ function drawFrost(ctx, f, t, p) {
   noGlow(ctx);
   ctx.strokeStyle = 'rgba(255,255,255,0.95)'; ctx.lineWidth = 2;
   ctx.beginPath(); ctx.moveTo(0, -8); ctx.lineTo(0, -bladeLen + 10); ctx.stroke();
-  // Guard + grip.
+  // Guard + grip + the gauntlet hand wrapped around the hilt, so the
+  // sword is visibly HELD (grip and arm stay on one line).
   ctx.fillStyle = '#d8f6ff'; rr(ctx, -20, -6, 40, 10, 4); ctx.fill();
   ctx.fillStyle = '#17324a'; rr(ctx, -6, 0, 12, 26, 4); ctx.fill();
+  ctx.fillStyle = '#2f5f7d';
+  ctx.beginPath(); ctx.arc(0, 14, 12, 0, 7); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,255,255,0.7)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.arc(0, 14, 12, 0.3, 2.8); ctx.stroke();
+  ctx.strokeStyle = 'rgba(10,40,60,0.6)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(-9, 10); ctx.lineTo(9, 10); ctx.moveTo(-10, 16); ctx.lineTo(10, 16); ctx.stroke();
   ctx.restore();
-  // Head: circlet helm, glowing cyan eyes, pale hair.
+  // Head: circlet helm, pale hair framing the face, and a REAL face —
+  // shaded cheek, nose, mouth, brows, and large readable cyan eyes, so it
+  // never reads as a blank white mask.
   ctx.save(); ctx.translate(0, -240 - p.crouch); ctx.rotate(p.lean * 0.6);
-  ctx.fillStyle = '#e8f6ff';
+  // Face base with cool shading: light from the ice side, shadow opposite.
+  const face = ctx.createLinearGradient(-27, 0, 27, 0);
+  face.addColorStop(0, '#dceefb'); face.addColorStop(0.55, '#f4fbff'); face.addColorStop(1, '#b9d9ee');
+  ctx.fillStyle = face;
   ctx.beginPath(); ctx.arc(0, -16, 27, 0, 7); ctx.fill();
-  // Hair sweep.
+  // Jaw + chin shading.
+  ctx.fillStyle = 'rgba(120,170,205,0.55)';
+  ctx.beginPath(); ctx.ellipse(0, 2, 16, 7, 0, 0, 7); ctx.fill();
+  // Hair sweep framing BOTH sides of the face.
   ctx.fillStyle = '#cfe9f7';
-  ctx.beginPath(); ctx.moveTo(-26, -24); ctx.quadraticCurveTo(-34, -58, -6, -52); ctx.quadraticCurveTo(10, -48, 4, -30); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(-26, -24); ctx.quadraticCurveTo(-36, -58, -6, -52); ctx.quadraticCurveTo(10, -48, 4, -30); ctx.closePath(); ctx.fill();
+  ctx.beginPath(); ctx.moveTo(26, -24); ctx.quadraticCurveTo(36, -54, 12, -50); ctx.quadraticCurveTo(22, -40, 20, -28); ctx.closePath(); ctx.fill();
+  // Hair strands.
+  ctx.strokeStyle = 'rgba(90,140,180,0.6)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(-18, -44); ctx.quadraticCurveTo(-24, -30, -20, -16); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(18, -44); ctx.quadraticCurveTo(24, -30, 20, -16); ctx.stroke();
   // Circlet with center shard.
   ctx.fillStyle = '#7fe3ff';
   ctx.beginPath(); ctx.moveTo(-24, -30); ctx.lineTo(24, -30); ctx.lineTo(20, -38); ctx.lineTo(-20, -38); ctx.closePath(); ctx.fill();
   ctx.beginPath(); ctx.moveTo(-5, -38); ctx.lineTo(0, -56); ctx.lineTo(5, -38); ctx.closePath(); ctx.fill();
-  // Eyes.
-  glow(ctx, '#4dd8ff', 14);
-  ctx.fillStyle = '#0af';
-  ctx.beginPath(); ctx.moveTo(3, -18); ctx.lineTo(17, -18); ctx.lineTo(10, -11); ctx.closePath(); ctx.fill();
-  ctx.beginPath(); ctx.moveTo(-17, -18); ctx.lineTo(-3, -18); ctx.lineTo(-10, -11); ctx.closePath(); ctx.fill();
+  glow(ctx, '#7fe3ff', 10);
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.moveTo(0, -52); ctx.lineTo(3, -44); ctx.lineTo(0, -40); ctx.lineTo(-3, -44); ctx.closePath(); ctx.fill();
   noGlow(ctx);
+  // Brows, nose, mouth — the structure that makes a face.
+  ctx.strokeStyle = '#5a8ab0'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(3, -26); ctx.quadraticCurveTo(10, -29, 17, -26); ctx.stroke();
+  ctx.beginPath(); ctx.moveTo(-17, -26); ctx.quadraticCurveTo(-10, -29, -3, -26); ctx.stroke();
+  ctx.strokeStyle = 'rgba(90,140,180,0.8)'; ctx.lineWidth = 1.5;
+  ctx.beginPath(); ctx.moveTo(0, -20); ctx.lineTo(-2, -8); ctx.lineTo(1, -6); ctx.stroke();
+  ctx.strokeStyle = '#7aa8c8'; ctx.lineWidth = 2;
+  ctx.beginPath(); ctx.moveTo(-5, -1); ctx.quadraticCurveTo(0, 2, 5, -1); ctx.stroke();
+  // Eyes: large, almond, cyan with white glints.
+  glow(ctx, '#4dd8ff', 14);
+  ctx.fillStyle = '#0aa8e8';
+  ctx.beginPath(); ctx.ellipse(10, -18, 6.5, 4.5, -0.15, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(-10, -18, 6.5, 4.5, 0.15, 0, 7); ctx.fill();
+  noGlow(ctx);
+  ctx.fillStyle = '#06283a';
+  ctx.beginPath(); ctx.arc(11, -18, 2.6, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(-9, -18, 2.6, 0, 7); ctx.fill();
+  ctx.fillStyle = '#ffffff';
+  ctx.beginPath(); ctx.arc(12, -20, 1.4, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.arc(-8, -20, 1.4, 0, 7); ctx.fill();
   ctx.restore();
   // Cold mist + ice motes.
   ctx.save();
@@ -567,24 +800,27 @@ function drawFrost(ctx, f, t, p) {
   ctx.fillStyle = '#bfefff';
   ctx.beginPath(); ctx.ellipse(0, -60, 70, 26, 0, 0, 7); ctx.fill();
   ctx.restore();
-  // Absolute Zero burst ring: compact, crystal spikes around the caster.
+  // Absolute Zero burst: a compact shockwave hugging the caster's torso,
+  // with crystal shards bursting outward from the body — never a big ring
+  // floating beside her.
   if (f.state === 'attack' && f.move && f.move.key === 'special' && f.attackPhase() !== 'recovery') {
     ctx.save();
     const prog = f.attackProgress();
-    glow(ctx, '#7fe3ff', 30);
-    ctx.strokeStyle = 'rgba(160,230,255,0.95)'; ctx.lineWidth = 5;
-    ctx.beginPath(); ctx.arc(-40, -150, 44 + prog * 70, 0, 7); ctx.stroke();
-    ctx.fillStyle = 'rgba(127,227,255,0.16)';
-    ctx.beginPath(); ctx.arc(-40, -150, 36 + prog * 62, 0, 7); ctx.fill();
-    // Crystal spikes.
+    const cx = 6, cy = -180;
+    glow(ctx, '#7fe3ff', 26);
+    ctx.strokeStyle = 'rgba(170,235,255,0.95)'; ctx.lineWidth = 4;
+    ctx.beginPath(); ctx.arc(cx, cy, 30 + prog * 34, 0, 7); ctx.stroke();
+    ctx.fillStyle = 'rgba(127,227,255,0.18)';
+    ctx.beginPath(); ctx.arc(cx, cy, 24 + prog * 26, 0, 7); ctx.fill();
+    // Crystal spikes bursting outward from the body.
     ctx.fillStyle = '#dff8ff';
-    for (let i = 0; i < 6; i++) {
-      const a = (i / 6) * Math.PI * 2 + prog;
-      const r = 56 + prog * 70;
+    for (let i = 0; i < 7; i++) {
+      const a = (i / 7) * Math.PI * 2 + prog * 0.6;
+      const r = 38 + prog * 34;
       ctx.beginPath();
-      ctx.moveTo(-40 + Math.cos(a) * r, -150 + Math.sin(a) * r);
-      ctx.lineTo(-40 + Math.cos(a + 0.12) * (r + 20), -150 + Math.sin(a + 0.12) * (r + 20));
-      ctx.lineTo(-40 + Math.cos(a + 0.24) * r, -150 + Math.sin(a + 0.24) * r);
+      ctx.moveTo(cx + Math.cos(a) * r, cy + Math.sin(a) * r);
+      ctx.lineTo(cx + Math.cos(a + 0.1) * (r + 16), cy + Math.sin(a + 0.1) * (r + 16));
+      ctx.lineTo(cx + Math.cos(a + 0.2) * r, cy + Math.sin(a + 0.2) * r);
       ctx.closePath(); ctx.fill();
     }
     ctx.restore();

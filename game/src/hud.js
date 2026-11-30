@@ -45,14 +45,19 @@ export function drawHUD(ctx, game) {
   bar(ctx, 40, 52, 470, 22, ember.hp / MAX_HP, '#ff5a1a', 'rgba(60,10,0,0.85)');
   ctx.fillStyle = 'rgba(255,255,255,0.9)';
   ctx.fillRect(40 + 470 * (ember.hp / MAX_HP) - 2, 52, 3, 22);
-  // Frost HP (drains left-to-right toward centre).
+  // Frost HP (drains left-to-right toward centre). No fill at 0 HP — the
+  // old code drew a 22px white blob at the bar's end when the bar was empty.
   const fw = 470 * (frost.hp / MAX_HP);
   ctx.fillStyle = 'rgba(0,40,60,0.85)'; rr(ctx, W - 510, 52, 470, 22, 11); ctx.fill();
-  const fg = ctx.createLinearGradient(W - 510, 52, W - 40, 52);
-  fg.addColorStop(0, '#7fe3ff'); fg.addColorStop(1, '#ffffff');
-  ctx.fillStyle = fg; rr(ctx, W - 510 + (470 - fw), 52, Math.max(22, fw), 22, 11); ctx.fill();
+  if (fw > 0) {
+    const fg = ctx.createLinearGradient(W - 510, 52, W - 40, 52);
+    fg.addColorStop(0, '#7fe3ff'); fg.addColorStop(1, '#ffffff');
+    ctx.fillStyle = fg; rr(ctx, W - 510 + (470 - fw), 52, Math.max(22, fw), 22, 11); ctx.fill();
+  }
 
-  // Timer + round pips in the centre.
+  // Timer + round pips in the centre. Hidden in the result phase: the
+  // match is over, the clock is dead, and the result panel shows the score.
+  if (game.phase !== 'result') {
   ctx.save();
   ctx.fillStyle = '#0d1020'; rr(ctx, W / 2 - 46, 44, 92, 44, 8); ctx.fill();
   ctx.strokeStyle = '#ffd23e'; ctx.lineWidth = 2; ctx.stroke();
@@ -68,6 +73,7 @@ export function drawHUD(ctx, game) {
     ctx.fillStyle = g.roundsWon.frost > i ? '#7fe3ff' : 'rgba(255,255,255,0.25)'; ctx.fill();
   }
   ctx.restore();
+  }
 
   // ---- Meters: percentage, charging rate, terrain bonus, READY. ----
   // The result panel carries the stats instead, so live HUD rows hide there.
@@ -115,8 +121,10 @@ export function drawHUD(ctx, game) {
   }
 
   // ---- Left panel: move list + frame data (real, from moves.js). ----
+  // Compact: name + damage + startup/active/recovery only. Range and
+  // element live in moves.js and in combat; repeating them here is noise.
   if (game.phase !== 'result') {
-    panel(ctx, 14, 178, 252, 196);
+    panel(ctx, 14, 178, 252, 172);
     ctx.fillStyle = '#ffd23e'; ctx.font = '900 13px sans-serif'; ctx.textAlign = 'left';
     ctx.fillText('MOVE LIST — FRAME DATA', 24, 198);
     let y = 220;
@@ -126,18 +134,19 @@ export function drawHUD(ctx, game) {
       ctx.fillText((id === 'ember' ? 'EMBER ' : 'FROST ') + keys, 24, y); y += 16;
       ctx.font = '11px sans-serif'; ctx.fillStyle = '#e8ecf4';
       for (const m of moveListFor(id)) {
-        ctx.fillText(`${m.name}  ${m.damage}dmg  ${m.range}rng  ${m.startup}/${m.active}/${m.recovery}f  ${m.element}`, 24, y);
+        ctx.fillText(`${m.name}  ${m.damage} dmg  ${m.startup}/${m.active}/${m.recovery}f`, 24, y);
         y += 15;
       }
       y += 6;
     }
-    ctx.fillStyle = '#9aa3b5'; ctx.font = '10px sans-serif';
-    ctx.fillText('startup / active / recovery frames @60fps', 24, y);
   }
 
   // ---- Right panel: damage log + last inputs + round history. ----
+  // LAST INPUT only appears once a key was actually pressed — no empty
+  // "P1 — P2 —" noise row on a fresh match.
   if (game.phase !== 'result') {
-    panel(ctx, W - 266, 178, 252, 196);
+    const hasInput = game.input.last1 !== '—' || game.input.last2 !== '—';
+    panel(ctx, W - 266, 178, 252, hasInput ? 196 : 162);
     ctx.fillStyle = '#ffd23e'; ctx.font = '900 13px sans-serif'; ctx.textAlign = 'left';
     ctx.fillText('DAMAGE LOG', W - 256, 198);
     ctx.font = '11px sans-serif';
@@ -149,10 +158,12 @@ export function drawHUD(ctx, game) {
       ctx.fillText(line, W - 256, y); y += 15;
     }
     y += 4;
-    ctx.fillStyle = '#ffd23e'; ctx.font = '900 12px sans-serif';
-    ctx.fillText('LAST INPUT', W - 256, y); y += 15;
-    ctx.font = '11px sans-serif'; ctx.fillStyle = '#e8ecf4';
-    ctx.fillText(`P1 ${game.input.last1}    P2 ${game.input.last2}`, W - 256, y); y += 20;
+    if (hasInput) {
+      ctx.fillStyle = '#ffd23e'; ctx.font = '900 12px sans-serif';
+      ctx.fillText('LAST INPUT', W - 256, y); y += 15;
+      ctx.font = '11px sans-serif'; ctx.fillStyle = '#e8ecf4';
+      ctx.fillText(`P1 ${game.input.last1}    P2 ${game.input.last2}`, W - 256, y); y += 20;
+    }
     ctx.fillStyle = '#ffd23e'; ctx.font = '900 12px sans-serif';
     ctx.fillText('ROUND HISTORY', W - 256, y); y += 15;
     ctx.font = '11px sans-serif'; ctx.fillStyle = '#e8ecf4';
@@ -160,16 +171,21 @@ export function drawHUD(ctx, game) {
     ctx.fillText(rh.length === 0 ? 'Round 1 in progress…' : rh.map((r, i) => `R${i + 1}: ${r}`).join('   '), W - 256, y);
   }
 
-  // ---- Combo counter (large, between the two fighters, above their heads). ----
+  // ---- Combo counter (between the two fighters, above their heads). ----
+  // Compact pill so it reads at a glance without covering the impact.
   for (const f of [ember, frost]) {
     if (f.combo >= 2 && game.phase === 'fight') {
       const x = (ember.x + frost.x) / 2;
       ctx.save(); ctx.textAlign = 'center';
-      ctx.shadowColor = f.id === 'ember' ? '#ff5a1a' : '#3db8e8'; ctx.shadowBlur = 18;
-      ctx.fillStyle = '#ffffff'; ctx.font = '900 44px sans-serif';
-      ctx.fillText(f.combo + ' HITS', x, 240);
-      ctx.fillStyle = '#ffd23e'; ctx.font = '900 26px sans-serif';
-      ctx.fillText(f.comboDamage + ' DMG', x, 272);
+      ctx.fillStyle = 'rgba(8,10,22,0.66)';
+      rr(ctx, x - 92, 196, 184, 62, 10); ctx.fill();
+      ctx.strokeStyle = f.id === 'ember' ? 'rgba(255,140,26,0.8)' : 'rgba(127,227,255,0.8)';
+      ctx.lineWidth = 2; ctx.stroke();
+      ctx.shadowColor = f.id === 'ember' ? '#ff5a1a' : '#3db8e8'; ctx.shadowBlur = 14;
+      ctx.fillStyle = '#ffffff'; ctx.font = '900 36px sans-serif';
+      ctx.fillText(f.combo + ' HITS', x, 226);
+      ctx.fillStyle = '#ffd23e'; ctx.font = '900 21px sans-serif';
+      ctx.fillText(f.comboDamage + ' DMG', x, 250);
       ctx.restore();
     }
   }
@@ -186,18 +202,27 @@ export function drawHUD(ctx, game) {
     ctx.restore();
   }
 
-  // ---- Banners (FIGHT! / KO / round / match). Frozen screenshot scenes
-  // put the banner above the fighters' heads; live play keeps it mid-screen.
+  // ---- Banners (FIGHT! / KO / round / match / specials). Special
+  // announcements are SHORT and SMALL: the effect is the focus, not the
+  // text. Frozen screenshot scenes put the banner above the fighters'
+  // heads; live play keeps it mid-screen.
   if (game.banner) {
-    const by = game.frozen ? 212 : 330;
+    const by = game.frozen ? 196 : 330;
+    const size = Math.min(game.banner.size || 72, game.frozen ? 34 : 88);
     ctx.save(); ctx.textAlign = 'center';
-    ctx.shadowColor = game.banner.color || '#ff5a1a'; ctx.shadowBlur = 30;
+    ctx.font = '900 ' + size + 'px sans-serif';
+    const tw = ctx.measureText(game.banner.text).width;
+    const subW = game.banner.sub ? (() => { ctx.font = '900 17px sans-serif'; return ctx.measureText(game.banner.sub).width; })() : 0;
+    const pw = Math.max(tw, subW) + 36;
+    ctx.fillStyle = 'rgba(8,10,22,0.55)';
+    rr(ctx, W / 2 - pw / 2, by - size - 6, pw, size + (game.banner.sub ? 30 : 16), 10); ctx.fill();
+    ctx.shadowColor = game.banner.color || '#ff5a1a'; ctx.shadowBlur = 22;
     ctx.fillStyle = game.banner.color || '#ffffff';
-    ctx.font = '900 ' + (game.banner.size || 72) + 'px sans-serif';
+    ctx.font = '900 ' + size + 'px sans-serif';
     ctx.fillText(game.banner.text, W / 2, by);
     if (game.banner.sub) {
-      ctx.shadowBlur = 10; ctx.fillStyle = '#ffffff'; ctx.font = '900 26px sans-serif';
-      ctx.fillText(game.banner.sub, W / 2, by + 42);
+      ctx.shadowBlur = 8; ctx.fillStyle = '#ffffff'; ctx.font = '900 17px sans-serif';
+      ctx.fillText(game.banner.sub, W / 2, by + 26);
     }
     ctx.restore();
   }
@@ -248,19 +273,31 @@ function statusIcons(ctx, x, y, f, side) {
 const FISSURE_WARN = 7;
 
 // ---- Match result panel (<=560x340, dim 0.30, loser visible beside it). ----
+// Polished victory screen: MATCH COMPLETE header, big winner, correct
+// 2-0 score, high-contrast panel, readable stats. The live HUD timer and
+// ROUND label are hidden in this phase (drawHUD), so nothing stale shows.
 export function drawResult(ctx, game) {
   ctx.save();
   ctx.fillStyle = 'rgba(4,6,14,0.30)'; ctx.fillRect(0, 0, W, GROUND_Y + 132);
-  const pw = 560, ph = 330, px = W / 2 - pw / 2, py = 96;
-  panel(ctx, px, py, pw, ph);
+  const pw = 560, ph = 340, px = W / 2 - pw / 2, py = 92;
+  ctx.fillStyle = 'rgba(8,10,22,0.88)';
+  rr(ctx, px, py, pw, ph, 12); ctx.fill();
+  ctx.strokeStyle = 'rgba(255,210,62,0.65)'; ctx.lineWidth = 2; ctx.stroke();
+  ctx.strokeStyle = 'rgba(255,255,255,0.14)'; ctx.lineWidth = 1;
+  rr(ctx, px + 5, py + 5, pw - 10, ph - 10, 9); ctx.stroke();
   const winner = game.winner;
   const wcolor = winner === 'ember' ? '#ffb347' : '#7fe3ff';
   ctx.textAlign = 'center';
-  ctx.fillStyle = wcolor; ctx.font = '900 40px sans-serif';
-  ctx.fillText((winner === 'ember' ? 'EMBER' : 'FROST') + ' WINS!', W / 2, py + 52);
-  ctx.fillStyle = '#ffffff'; ctx.font = 'bold 15px sans-serif';
-  ctx.fillText('BEST OF 3  ·  ' + game.roundsWon.ember + ' — ' + game.roundsWon.frost, W / 2, py + 76);
-  ctx.textAlign = 'left'; ctx.font = '12px sans-serif';
+  ctx.fillStyle = '#ffd23e'; ctx.font = '900 15px sans-serif';
+  ctx.fillText('★  MATCH COMPLETE  ★', W / 2, py + 30);
+  ctx.fillStyle = wcolor; ctx.font = '900 46px sans-serif';
+  ctx.shadowColor = wcolor; ctx.shadowBlur = 18;
+  ctx.fillText((winner === 'ember' ? 'EMBER' : 'FROST') + ' WINS!', W / 2, py + 76);
+  ctx.shadowBlur = 0;
+  ctx.fillStyle = wcolor; ctx.fillRect(W / 2 - 90, py + 88, 180, 3);
+  ctx.fillStyle = '#ffffff'; ctx.font = '900 17px sans-serif';
+  ctx.fillText('BEST OF 3  ·  ' + game.roundsWon.ember + ' — ' + game.roundsWon.frost, W / 2, py + 114);
+  ctx.textAlign = 'left';
   const s = game.matchStats();
   const tc = game.stage.tileCounts();
   const rows = [
@@ -272,15 +309,15 @@ export function drawResult(ctx, game) {
     ['Tiles converted', `${game.stage.converted} tiles  ·  Hazard dodges ${game.stage.hazardDodges}`],
     ['Final terrain', `LAVA ${tc.lavaPct}%  ·  ICE ${tc.icePct}%  ·  NEUTRAL ${tc.neutral}`],
   ];
-  let y = py + 104;
+  let y = py + 142;
   for (const [k, v] of rows) {
-    ctx.fillStyle = '#ffd23e'; ctx.font = 'bold 12px sans-serif';
-    ctx.fillText(k, px + 22, y);
-    ctx.fillStyle = '#e8ecf4'; ctx.font = '12px sans-serif';
-    ctx.fillText(v, px + 190, y);
-    y += 22;
+    ctx.fillStyle = '#ffd23e'; ctx.font = 'bold 13px sans-serif';
+    ctx.fillText(k, px + 24, y);
+    ctx.fillStyle = '#f2f5fa'; ctx.font = '13px sans-serif';
+    ctx.fillText(v, px + 196, y);
+    y += 24;
   }
-  ctx.textAlign = 'center'; ctx.fillStyle = '#9aa3b5'; ctx.font = 'bold 12px sans-serif';
-  ctx.fillText('PRESS ENTER FOR A REMATCH', W / 2, py + ph - 16);
+  ctx.textAlign = 'center'; ctx.fillStyle = '#c8cfdd'; ctx.font = 'bold 12px sans-serif';
+  ctx.fillText('PRESS ENTER FOR A REMATCH', W / 2, py + ph - 14);
   ctx.restore();
 }

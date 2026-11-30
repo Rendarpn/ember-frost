@@ -90,6 +90,13 @@ export class Fighter {
       if (this.y < GROUND_Y) this.vy = -3;
       if (move.status === 'burn') { this.burn = BURN_SECONDS; attacker.stats.burns += 1; }
       if (move.status === 'freeze') { this.freeze = FREEZE_SECONDS; attacker.stats.freezes += 1; }
+      // COMBO RULE (documented): a combo belongs ONLY to its attacker and
+      // counts ONLY damage that attacker dealt. It resets when (a) the owner
+      // takes an unblocked hit (their chain is broken), or (b) 2 seconds
+      // pass without the owner landing a hit (comboTimer in main.js).
+      // Blocked hits neither build the attacker's combo nor break the
+      // victim's — a block is a successful defence, not a combo break.
+      this.combo = 0; this.comboDamage = 0;
       attacker.combo += 1;
       attacker.comboDamage += dmg;
       attacker.stats.maxCombo = Math.max(attacker.stats.maxCombo, attacker.combo);
