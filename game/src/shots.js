@@ -42,24 +42,32 @@ export function stageShot(name, game) {
   }
 
   if (name === 'fight') {
-    // Both exchanging blows: BURN on Frost, FREEZE on Ember. Combo math is
-    // per-fighter and consistent: Frost landed ONE slash (12), THEN Ember
-    // landed a 3-hit chain — Jab 8 + Breaker 18 + Jab 8 = 34. Frost's own
-    // combo is 0 (reset when Ember hit her, per the combo rule in
-    // fighter.js). Damage log is in chronological order.
+    // SWORD-CONTACT MOMENT (round 4): Frost's active Frost Slash meets
+    // Ember — the blade grazes his horned helm and he recoils, flashing
+    // white, frozen by the slash. Measured geometry (render.js): Frost
+    // slash-active blade runs wrist (F-136.5, 368) -> tip (F-205, 235);
+    // Ember hurt-pose right horn tip sits at (E-43.7, 328.7). At gap 130
+    // (E=480, F=610) the blade passes ~15px from the horn tip — inside
+    // the blade's glow + the ice burst, so the contact reads unmistakable.
+    // Valid slash: Frost hitbox [F-180, F-40] = [430, 570] overlaps
+    // Ember hurtbox [E-52, E+52] = [428, 532] (physics.js). Bodies stay
+    // distinct: torso fronts ~35px apart, forearm-to-pauldron ~10px.
+    // Log + combo are the exchange record: Frost's slash landed first
+    // (12), then Ember's 3-hit chain (8+18+8 = 34); Frost combo 0.
     g.timeLeft = 38;
-    setFighter(E, { x: 480, move: g.moves.ember.heavy, state: 'attack', stateFrame: 16, hp: 76, meter: 48, freeze: 1.2 });
-    setFighter(F, { x: 750, state: 'hurt', stateFrame: 4, hp: 62, meter: 81, burn: 2.1 });
+    setFighter(E, { x: 480, state: 'hurt', stateFrame: 4, hp: 76, meter: 48, freeze: 1.2 });
+    setFighter(F, { x: 610, move: g.moves.frost.jab, state: 'attack', stateFrame: 6, hp: 62, meter: 81, burn: 2.1 });
     E.combo = 3; E.comboDamage = 34;
     F.combo = 0; F.comboDamage = 0;
     E.stats.damageDealt = 34; F.stats.damageDealt = 12;
     E.stats.maxCombo = 3; F.stats.maxCombo = 1;
+    E.hurtFlash = 6;
     g.floaters = [
       { x: 500, y: 300, text: '12', size: 56, color: '#7fe3ff', life: 0.9, max: 0.9 },
-      { x: 700, y: 310, text: '18', size: 60, color: '#ffb347', life: 0.9, max: 0.9 },
+      { x: 640, y: 300, text: '18', size: 60, color: '#ffb347', life: 0.9, max: 0.9 },
     ];
-    g.stage.burst(690, 480, 'fire', 22, 1.4);
-    g.stage.burst(500, 500, 'ice', 16, 1.1);
+    g.stage.burst(445, 330, 'ice', 26, 1.6);
+    g.stage.burst(445, 330, 'fire', 14, 1.2);
     g.damageLog = [
       'FROST Frost Slash 12 DMG +FREEZE',
       'EMBER Flame Jab 8 DMG',

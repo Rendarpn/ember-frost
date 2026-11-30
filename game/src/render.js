@@ -61,6 +61,9 @@ export function drawStage(ctx, game, t) {
 
   // Far mountains, two layers — kept luminous so the midground never goes flat.
   drawRidge(ctx, 0.42, '#3a2350', 150, 260, 7, 0.9, t);
+  // Round-4: a third ridge between the two layers — the middle band was
+  // still mostly empty purple sky.
+  drawRidge(ctx, 0.52, '#33204a', 170, 280, 8, 1.15, t + 20);
   drawRidge(ctx, 0.62, '#472a3a', 190, 300, 9, 1.4, t + 40);
   // Warm glow behind Ember's side, cold glow behind Frost's side: the
   // fighters always separate from the background.
@@ -196,10 +199,22 @@ export function drawStage(ctx, game, t) {
   ctx.fillStyle = edgeG; ctx.fillRect(60, GROUND_Y + 72, 1160, 60);
   ctx.fillStyle = 'rgba(0,0,0,0.45)'; ctx.fillRect(60, GROUND_Y + 70, 1160, 4);
   // Glowing crack line along the floor's front lip: lava left, ice right.
+  // Round-4: the stops follow the LIVE terrain counts, so the lip reflects
+  // the current lava/ice split instead of a fixed 45/55 split.
+  const lavaStop = counts.lava / TILE_COUNT;
+  const iceStop = 1 - counts.ice / TILE_COUNT;
   const lip = ctx.createLinearGradient(60, 0, 1220, 0);
-  lip.addColorStop(0, 'rgba(255,122,26,0.85)'); lip.addColorStop(0.45, 'rgba(255,122,26,0.25)');
-  lip.addColorStop(0.55, 'rgba(127,227,255,0.25)'); lip.addColorStop(1, 'rgba(127,227,255,0.85)');
+  lip.addColorStop(0, 'rgba(255,122,26,0.85)'); lip.addColorStop(lavaStop, 'rgba(255,122,26,0.25)');
+  lip.addColorStop(iceStop, 'rgba(127,227,255,0.25)'); lip.addColorStop(1, 'rgba(127,227,255,0.85)');
   ctx.fillStyle = lip; ctx.fillRect(60, GROUND_Y + 72, 1160, 3);
+  // Round-4: per-tile wash on the front face, so a converted tile reads in
+  // the ground below it (lava glows ember-orange, ice frosts pale cyan).
+  for (let i = 0; i < TILE_COUNT; i++) {
+    const x = FLOOR_X0 + i * TILE_W;
+    const type = stage.tiles[i];
+    if (type === TILE.LAVA) { ctx.fillStyle = 'rgba(255,110,20,0.13)'; ctx.fillRect(x + 1, GROUND_Y + 75, TILE_W - 2, 57); }
+    else if (type === TILE.ICE) { ctx.fillStyle = 'rgba(127,227,255,0.13)'; ctx.fillRect(x + 1, GROUND_Y + 75, TILE_W - 2, 57); }
+  }
   // Foreground rocks (left, basalt) and ice shards (right) at the frame bottom.
   ctx.save();
   const fgRocks = [[95, 798, 46, 26], [170, 800, 30, 18], [252, 800, 52, 22], [1090, 800, 48, 24], [1160, 800, 34, 18]];
@@ -217,9 +232,10 @@ export function drawStage(ctx, game, t) {
     ctx.beginPath(); ctx.moveTo(sx + sw / 2, sy - sh); ctx.lineTo(sx + sw * 0.65, sy - sh * 0.3); ctx.lineTo(sx + sw / 2, sy - sh * 0.2); ctx.closePath(); ctx.fill();
   }
   // Ember glow pool under the lava half, frost glow under the ice half.
-  ctx.globalAlpha = 0.14; ctx.fillStyle = '#ff7a1a';
+  // Round-4: alpha follows the LIVE terrain counts (40% -> ~0.14, as before).
+  ctx.globalAlpha = 0.05 + 0.22 * (counts.lava / TILE_COUNT); ctx.fillStyle = '#ff7a1a';
   ctx.beginPath(); ctx.ellipse(340, 800, 300, 26, 0, 0, 7); ctx.fill();
-  ctx.fillStyle = '#7fe3ff';
+  ctx.globalAlpha = 0.05 + 0.22 * (counts.ice / TILE_COUNT); ctx.fillStyle = '#7fe3ff';
   ctx.beginPath(); ctx.ellipse(960, 800, 300, 26, 0, 0, 7); ctx.fill();
   ctx.restore();
   // Ground haze: a soft atmospheric band just above the floor for depth.
@@ -345,6 +361,9 @@ function drawSmoke(ctx, t) {
     const y = 300 - i * 34 + Math.sin(t * 0.7 + i) * 10;
     ctx.beginPath(); ctx.ellipse(x, y, 60 + i * 8, 26 + i * 4, 0, 0, 7); ctx.fill();
   }
+  // Round-4: two extra wisps in the middle band (same low alpha).
+  ctx.beginPath(); ctx.ellipse(620, 330, 55, 20, 0, 0, 7); ctx.fill();
+  ctx.beginPath(); ctx.ellipse(700, 295, 48, 18, 0, 0, 7); ctx.fill();
   ctx.restore();
 }
 
@@ -358,7 +377,7 @@ function poseOf(f) {
   if (f.state === 'block') { p.armFront = -0.9; p.armBack = -0.7; p.crouch = 10; p.lean = -0.06; }
   if (f.state === 'hurt') { p.lean = -0.28; p.armFront = 0.5; p.crouch = 6; }
   if (f.state === 'stun') { p.lean = -0.15; p.armFront = 0.9; }
-  if (f.state === 'win') { p.raise = 1; p.lean = 0.05; }
+  if (f.state === 'win') { p.raise = 0; p.armExt = 0.5; p.lean = 0.05; }
   if (f.state === 'attack' && f.move) {
     const ph = f.attackPhase();
     const m = f.move;
@@ -727,8 +746,22 @@ function drawEmber(ctx, f, t, p) {
     glow(ctx, '#ff6a00', 26);
     ctx.strokeStyle = 'rgba(255,170,50,0.95)'; ctx.lineWidth = 5;
     ctx.beginPath(); ctx.arc(fx, fy, 26 + prog * 26, 0, 7); ctx.stroke();
-    ctx.fillStyle = 'rgba(255,120,20,0.16)';
-    ctx.beginPath(); ctx.arc(fx, fy, 20 + prog * 20, 0, 7); ctx.fill();
+    // Connector flame tongues from the fist toward the shoulder (round-4):
+    // the fireball must read as erupting FROM the hand, not floating above
+    // it — these tongues bridge fist to arm along the shoulder direction.
+    ctx.fillStyle = 'rgba(255,150,30,0.9)';
+    const sdx = 0.371, sdy = 0.929; // fist -> shoulder direction (this pose)
+    const pvx = -sdy, pvy = sdx; // perpendicular
+    for (let i = -1; i <= 1; i++) {
+      const off = i * 11;
+      const len = i === 0 ? 48 : 34;
+      const cx = fx + pvx * off, cy = fy + pvy * off;
+      ctx.beginPath();
+      ctx.moveTo(cx - pvx * 6, cy - pvy * 6);
+      ctx.lineTo(cx + sdx * len, cy + sdy * len);
+      ctx.lineTo(cx + pvx * 6, cy + pvy * 6);
+      ctx.closePath(); ctx.fill();
+    }
     // Flame tongues bursting outward from the fist.
     ctx.fillStyle = 'rgba(255,150,30,0.9)';
     for (let i = 0; i < 6; i++) {
