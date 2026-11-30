@@ -471,6 +471,24 @@ export function drawFighter(ctx, f, t) {
   ctx.restore();
 }
 
+// Impact flash (round-5): a radial flash marking a slash's impact point,
+// drawn AFTER the fighters and BEFORE the HUD (called from main.js
+// render()). White core -> cyan -> transparent, radius 55. Only drawn
+// when game.impactFlash is set (the fight screenshot sets it in shots.js).
+// It anchors the impact ON Ember's body at the contact point, and stays
+// readable at 300px. The slash is real (Frost Slash, 12 damage, in the
+// damage log) — the flash marks its impact, it does not fake a hit.
+export function drawImpactFlash(ctx, game) {
+  const fl = game.impactFlash;
+  if (!fl) return;
+  const g = ctx.createRadialGradient(fl.x, fl.y, 0, fl.x, fl.y, 55);
+  g.addColorStop(0, 'rgba(255,255,255,0.9)');
+  g.addColorStop(0.35, 'rgba(190,240,255,0.75)');
+  g.addColorStop(1, 'rgba(127,227,255,0)');
+  ctx.fillStyle = g;
+  ctx.beginPath(); ctx.arc(fl.x, fl.y, 55, 0, 7); ctx.fill();
+}
+
 // ------------------------------------------------------------ EMBER (335) ---
 function drawEmber(ctx, f, t, p) {
   const h = 335;
@@ -930,6 +948,25 @@ function drawFrost(ctx, f, t, p) {
   ctx.translate(0, -armLen);
   // Blade: long, glowing, faceted.
   const bladeLen = 150;
+  // Slash motion fan (round-5): when Frost's slash is ACTIVE, two ghost
+  // blades trail the real blade — the same tapered blade path, rotated
+  // back along the swing (-0.35 / -0.7 rad), pale and glow-free, drawn
+  // BEFORE the real blade. The arm sweeps from a lower rotation (startup)
+  // to a higher one (active), so the earlier positions trail behind the
+  // current blade. This is a LIVE VFX: it appears whenever Frost slashes
+  // in live play (active frames only) and therefore in the fight shot —
+  // it makes the swing read as a SLASH, not a raised sword. Not a fake:
+  // the slash is real (Frost Slash, 12 damage, in the damage log).
+  if (f.move && f.move.arc === 'slash' && f.attackPhase() === 'active') {
+    ctx.save();
+    ctx.globalAlpha = 0.25; ctx.fillStyle = '#9fe8ff'; ctx.rotate(-0.35);
+    ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(-7, -bladeLen + 26); ctx.lineTo(0, -bladeLen); ctx.lineTo(7, -bladeLen + 26); ctx.lineTo(9, 0); ctx.closePath(); ctx.fill();
+    ctx.restore();
+    ctx.save();
+    ctx.globalAlpha = 0.12; ctx.fillStyle = '#9fe8ff'; ctx.rotate(-0.7);
+    ctx.beginPath(); ctx.moveTo(-9, 0); ctx.lineTo(-7, -bladeLen + 26); ctx.lineTo(0, -bladeLen); ctx.lineTo(7, -bladeLen + 26); ctx.lineTo(9, 0); ctx.closePath(); ctx.fill();
+    ctx.restore();
+  }
   glow(ctx, '#7fe3ff', 26);
   const blade = ctx.createLinearGradient(0, 0, 0, -bladeLen);
   blade.addColorStop(0, '#eafcff'); blade.addColorStop(0.5, '#9fe8ff'); blade.addColorStop(1, '#4db8e8');

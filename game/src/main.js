@@ -7,7 +7,7 @@ import { MOVES } from './moves.js';
 import { Fighter } from './fighter.js';
 import { Stage } from './stage.js';
 import { Input } from './input.js';
-import { drawStage, drawFighter } from './render.js';
+import { drawStage, drawFighter, drawImpactFlash } from './render.js';
 import { drawHUD, drawResult } from './hud.js';
 import { Audio } from './audio.js';
 import { stageShot } from './shots.js';
@@ -292,6 +292,9 @@ export class Game {
     // Frost first so Ember (left) draws over on overlap — both stay visible.
     drawFighter(ctx, this.frost, this.t);
     drawFighter(ctx, this.ember, this.t);
+    // Round-5 impact flash: after the fighters, before the HUD, so the
+    // flash sits on the bodies but under the floaters/panels.
+    drawImpactFlash(ctx, this);
     drawHUD(ctx, this);
     if (this.phase === 'result') drawResult(ctx, this);
     ctx.restore();

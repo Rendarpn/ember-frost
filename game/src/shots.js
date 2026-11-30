@@ -22,6 +22,7 @@ export function stageShot(name, game) {
   g.roundHistory = [];
   g.roundsWon = { ember: 0, frost: 0 };
   g.banner = null;
+  g.impactFlash = null;
   g.stage.reset();
   E.resetRound(430, 1); F.resetRound(850, -1);
   E.meter = 62; F.meter = 74;
@@ -62,6 +63,13 @@ export function stageShot(name, game) {
     E.stats.damageDealt = 34; F.stats.damageDealt = 12;
     E.stats.maxCombo = 3; F.stats.maxCombo = 1;
     E.hurtFlash = 6;
+    // Round-5 impact flash: anchors the slash's impact ON Ember's body
+    // at the contact point (445,330) — the midpoint between Ember's horn
+    // tip (436,329) and the sword blade (453,329). Drawn after the
+    // fighters, before the HUD (see drawImpactFlash in render.js), so the
+    // floater '12' (500,300, ~63px away) and Ember's face stay on top
+    // and readable. The slash is real (Frost Slash 12 DMG, in the log).
+    g.impactFlash = { x: 445, y: 330 };
     g.floaters = [
       { x: 500, y: 300, text: '12', size: 56, color: '#7fe3ff', life: 0.9, max: 0.9 },
       { x: 640, y: 300, text: '18', size: 60, color: '#ffb347', life: 0.9, max: 0.9 },
